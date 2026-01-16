@@ -46,13 +46,17 @@ class GroqMessageSerializer:
 		if isinstance(content, str):
 			return content
 
-		serialized_parts: list[ChatCompletionContentPartTextParam | ChatCompletionContentPartImageParam] = []
+		# Convert list content to text (Groq API doesn't support list content)
+		text_parts = []
 		for part in content:
 			if part.type == 'text':
-				serialized_parts.append(GroqMessageSerializer._serialize_content_part_text(part))
+				text_parts.append(part.text)
 			elif part.type == 'image_url':
-				serialized_parts.append(GroqMessageSerializer._serialize_content_part_image(part))
-		return serialized_parts
+				# For images, we'll just add a placeholder (Groq may not support images)
+				text_parts.append('[Image content not supported in Groq]')
+
+		# Join all text parts with newlines
+		return '\n'.join(text_parts)
 
 	@staticmethod
 	def _serialize_system_content(

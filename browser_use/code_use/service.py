@@ -57,6 +57,12 @@ class CodeAgent:
 
 	This agent provides a Jupyter notebook-like interface where the LLM writes Python code
 	that gets executed in a persistent namespace with browser control functions available.
+
+	Supports any LLM implementation that follows the BaseChatModel protocol:
+	- ChatBrowserUse (recommended for browser automation)
+	- ChatOpenAI, ChatGoogle, ChatAnthropic, ChatGroq
+	- ChatOllama (for local models)
+	- And any other BaseChatModel implementation
 	"""
 
 	def __init__(
@@ -86,6 +92,7 @@ class CodeAgent:
 
 		Args:
 			task: The task description for the agent
+			llm: Optional BaseChatModel instance for code generation (supports ChatBrowserUse, ChatOpenAI, ChatGoogle, ChatAnthropic, ChatGroq, ChatOllama, etc. Will create default ChatBrowserUse if not provided)
 			browser_session: Optional browser session (will be created if not provided) [DEPRECATED: use browser]
 			browser: Optional browser session (cleaner API)
 			tools: Optional Tools instance (will create default if not provided)
@@ -100,24 +107,45 @@ class CodeAgent:
 			use_vision: Whether to include screenshots in LLM messages (default: True)
 			calculate_cost: Whether to calculate token costs (default: False)
 			demo_mode: Enable the in-browser demo panel for live logging (default: False)
-			llm: Optional ChatBrowserUse LLM instance (will create default if not provided)
 			**kwargs: Additional keyword arguments for compatibility (ignored)
+
+		Examples:
+			# Using ChatBrowserUse (recommended for browser automation)
+			from browser_use import ChatBrowserUse
+			llm = ChatBrowserUse()
+			agent = CodeAgent(task="Navigate to Google and search for something", llm=llm)
+
+			# Using local Ollama model
+			from browser_use import ChatOllama
+			llm = ChatOllama(model="llama2")
+			agent = CodeAgent(task="Go to a website", llm=llm)
+
+			# Using OpenAI
+			from browser_use import ChatOpenAI
+			llm = ChatOpenAI(model="gpt-4")
+			agent = CodeAgent(task="Search for news", llm=llm)
+
+			# Using Groq
+			from browser_use import ChatGroq
+			llm = ChatGroq(model="mixtral-8x7b")
+			agent = CodeAgent(task="Find information", llm=llm)
 		"""
 		# Log and ignore unknown kwargs for compatibility
 		if kwargs:
 			logger.debug(f'Ignoring additional kwargs for CodeAgent compatibility: {list(kwargs.keys())}')
 
 		if llm is None:
+			# Try to find an available LLM implementation
 			try:
 				from browser_use import ChatBrowserUse
 
 				llm = ChatBrowserUse()
-				logger.debug('CodeAgent using ChatBrowserUse')
+				logger.debug('CodeAgent using ChatBrowserUse as default')
 			except Exception as e:
-				raise RuntimeError(f'Failed to initialize CodeAgent LLM: {e}')
-
-		if 'ChatBrowserUse' not in llm.__class__.__name__:
-			raise ValueError('This agent works only with ChatBrowserUse.')
+				raise RuntimeError(
+					f'Failed to initialize CodeAgent LLM: {e}\n'
+					'Please provide an LLM instance (e.g., ChatBrowserUse, ChatOpenAI, ChatGoogle, etc.)'
+				)
 
 		# Handle browser vs browser_session parameter (browser takes precedence)
 		if browser and browser_session:
